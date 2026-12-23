@@ -39,8 +39,19 @@ namespace tool_mdocs;
  * document whose every image was a broken link. Asking whether the reader holds
  * the contextual capability *anywhere* answers it, and that is what
  * {@see self::can_read_assets()} does.
+ *
+ * The other half of the rule is what may be served at all, once the reader is
+ * allowed: {@see self::is_servable()}. Images may come from anywhere in the
+ * component; documents only from a folder named "docs", so that a plugin's own
+ * files, a credentials JSON for example, are never handed out as documentation.
  */
 class access {
+    /** @var string[] Image extensions that may be served from anywhere in the component. */
+    const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico'];
+
+    /** @var string[] Document extensions that may be served only from a "docs" folder. */
+    const DOCUMENT_EXTENSIONS = ['md', 'txt', 'csv', 'json'];
+
     /** @var bool|null Remembered answer for this request. */
     protected static ?bool $canreadassets = null;
 
@@ -98,6 +109,40 @@ class access {
         );
 
         return self::$canreadassets = !empty($courses);
+    }
+
+    /**
+     * Whether file.php may serve a component-relative path.
+     *
+     * Images may be served from anywhere inside the component. Documents only
+     * when a folder named "docs" is in the path, so that a plugin's own files,
+     * a credentials JSON for example, are never served as documentation. A path
+     * with any segment starting with a dot is never served.
+     *
+     * A pure function: the path uses forward slashes and is relative to the
+     * component folder. Nothing else is consulted: no file system, no globals.
+     *
+     * @param string $relpath the path relative to the component folder
+     * @return bool whether the file may be served
+     */
+    public static function is_servable(string $relpath): bool {
+        $segments = explode('/', $relpath);
+        $last = count($segments) - 1;
+        $indocs = false;
+        foreach ($segments as $index => $segment) {
+            if (str_starts_with($segment, '.')) {
+                return false;
+            }
+            if ($index < $last && strcasecmp($segment, 'docs') === 0) {
+                $indocs = true;
+            }
+        }
+
+        $extension = strtolower(pathinfo($relpath, PATHINFO_EXTENSION));
+        if (in_array($extension, self::IMAGE_EXTENSIONS, true)) {
+            return true;
+        }
+        return $indocs && in_array($extension, self::DOCUMENT_EXTENSIONS, true);
     }
 
     /**

@@ -17,8 +17,9 @@
 /**
  * Secure server for assets (images, etc.) referenced from documentation files.
  *
- * Only files inside a valid component directory, with a whitelisted extension,
- * are served, and only to users holding tool/mdocs:view.
+ * Only files inside a valid component directory are served, and only to users
+ * allowed to read documentation. Images may come from anywhere in the
+ * component; documents only from its "docs" folder.
  *
  * @package    tool_mdocs
  * @copyright  2026 bdecent GmbH <info@bdecent.de>
@@ -46,9 +47,6 @@ if (!\tool_mdocs\access::can_read_assets()) {
 $component = required_param('component', PARAM_COMPONENT);
 $relpath = required_param('path', PARAM_PATH);
 
-// Whitelisted, non-executable extensions only.
-$allowed = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico', 'md', 'txt', 'csv', 'json'];
-
 $base = \core_component::get_component_directory($component);
 if ($base === null) {
     send_file_not_found();
@@ -64,10 +62,14 @@ if (
     send_file_not_found();
 }
 
-$ext = strtolower(pathinfo($full, PATHINFO_EXTENSION));
-if (!in_array($ext, $allowed, true)) {
+// Judge the resolved path, not the request: the component-relative path with
+// forward slashes and without a leading slash.
+$relative = str_replace(DIRECTORY_SEPARATOR, '/', substr($full, strlen($base) + 1));
+if (!\tool_mdocs\access::is_servable($relative)) {
     send_file_not_found();
 }
+
+$ext = strtolower(pathinfo($full, PATHINFO_EXTENSION));
 
 // SVGs can carry embedded scripts: never serve them inline.
 $forcedownload = ($ext === 'svg');
