@@ -348,8 +348,10 @@ final class markdown_test extends \advanced_testcase {
     public function test_italic_and_code_labels_and_unlinked_code(): void {
         $this->resetAfterTest();
 
+        // phpcs:disable moodle.Strings.ForbiddenStrings.Found -- The backticks are Markdown code, which is what this test checks.
         $raw = "# Title\n\n*Preview image mode* (Premium) and `mod/forum:view` (Pro). "
             . "For example `https://vimeo.com/event/1234567`.\n";
+        // phpcs:enable moodle.Strings.ForbiddenStrings.Found
         $html = markdown::process($raw, 'mod_forum', 'docs/a.md', \context_system::instance())['html'];
 
         $this->assertSame(2, substr_count($html, 'tool-mdocs-pill-inline'));

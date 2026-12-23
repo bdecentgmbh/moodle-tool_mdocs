@@ -167,6 +167,7 @@ class targeting {
 
         // Moodle rewrites the admin directory back to "admin" when it builds a
         // pagetype, so a site that renamed it still produces admin-tool-x pages.
+        // phpcs:ignore moodle.Deprecations.DeprecatedCFGProperties.DeprecatedCFGProperty -- Some sites renamed the admin folder.
         $admin = trim((string) ($CFG->admin ?? 'admin'), '/');
         if ($admin !== '' && $admin !== 'admin') {
             if ($relative === $admin || str_starts_with($relative, $admin . '/')) {
