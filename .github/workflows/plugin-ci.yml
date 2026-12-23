@@ -21,8 +21,8 @@ jobs:
 
     services:
       postgres:
-        # Moodle 5.2 requires PostgreSQL 16+; 16 is also fine for 4.5 and 5.1.
-        image: postgres:16
+        # One PostgreSQL 17 service is used for all tested branches, 4.5 to 5.3.
+        image: postgres:17
         env:
           POSTGRES_USER: 'postgres'
           POSTGRES_HOST_AUTH_METHOD: 'trust'

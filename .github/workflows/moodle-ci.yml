@@ -2,18 +2,20 @@ name: Moodle plugin CI
 
 on: [push, pull_request]
 
-# Supported range is Moodle 4.5 (LTS) to 5.2.
+# CI tests Moodle 4.5 (LTS) through 5.3.
 #
-# 5.2 runs first as a canary: it is the newest supported release and catches
+# 5.3 runs first as a canary: it is the newest release and catches
 # most breakage, so there is no point spending runner time on the rest until it
-# is green. 4.5 and 5.1 then run in parallel to prove the whole supported range.
+# is green. 4.5, 5.1 and 5.2 then run in parallel. Note that version.php still
+# declares 4.5 to 5.2 as the supported range; 5.3 is not yet declared as
+# supported.
 jobs:
   canary:
     name: Canary
     uses: ./.github/workflows/plugin-ci.yml
     with:
       php: '8.3'
-      moodle-branch: 'MOODLE_502_STABLE'
+      moodle-branch: 'MOODLE_503_STABLE'
 
   compat:
     name: Compat
@@ -26,6 +28,8 @@ jobs:
             moodle-branch: 'MOODLE_405_STABLE'
           - php: '8.3'
             moodle-branch: 'MOODLE_501_STABLE'
+          - php: '8.3'
+            moodle-branch: 'MOODLE_502_STABLE'
     uses: ./.github/workflows/plugin-ci.yml
     with:
       php: ${{ matrix.php }}
