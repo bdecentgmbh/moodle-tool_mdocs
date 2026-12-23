@@ -1,14 +1,15 @@
 name: Moodle plugin CI
 
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 
 # CI tests Moodle 4.5 (LTS) through 5.3.
 #
-# 5.3 runs first as a canary: it is the newest release and catches
-# most breakage, so there is no point spending runner time on the rest until it
-# is green. 4.5, 5.1 and 5.2 then run in parallel. Note that version.php still
-# declares 4.5 to 5.2 as the supported range; 5.3 is not yet declared as
-# supported.
+# 5.3 runs first as a canary. The other branches then run in parallel,
+# alternating between databases, and 5.3 runs again with its highest
+# PHP version.
 jobs:
   canary:
     name: Canary
@@ -16,6 +17,7 @@ jobs:
     with:
       php: '8.3'
       moodle-branch: 'MOODLE_503_STABLE'
+      database: 'pgsql'
 
   compat:
     name: Compat
@@ -26,11 +28,18 @@ jobs:
         include:
           - php: '8.1'
             moodle-branch: 'MOODLE_405_STABLE'
+            database: 'mariadb'
           - php: '8.3'
             moodle-branch: 'MOODLE_501_STABLE'
+            database: 'pgsql'
           - php: '8.3'
             moodle-branch: 'MOODLE_502_STABLE'
+            database: 'mariadb'
+          - php: '8.4'
+            moodle-branch: 'MOODLE_503_STABLE'
+            database: 'mariadb'
     uses: ./.github/workflows/plugin-ci.yml
     with:
       php: ${{ matrix.php }}
       moodle-branch: ${{ matrix.moodle-branch }}
+      database: ${{ matrix.database }}
