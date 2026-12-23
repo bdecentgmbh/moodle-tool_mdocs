@@ -247,14 +247,14 @@ const openDoc = (win, root, source, sourceid) => {
         // Sanitised server-side by Moodle's output cleaner, as everywhere else.
         body.innerHTML = data.html;
         return data;
-    }).catch(() => {
-        return getString('helpdocfailed', 'tool_mdocs').then((message) => {
-            body.textContent = message;
-            return message;
-        }).catch(() => {
-            return null;
-        });
-    });
+    }).catch(() => getString('helpdocfailed', 'tool_mdocs'))
+    // A string is the error message, a document is an object.
+    .then((result) => {
+        if (typeof result === 'string') {
+            body.textContent = result;
+        }
+        return result;
+    }).catch(() => null);
 };
 
 /**
