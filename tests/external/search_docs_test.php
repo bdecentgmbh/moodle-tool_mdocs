@@ -168,7 +168,7 @@ final class search_docs_test extends \advanced_testcase {
         $reader = $this->getDataGenerator()->create_user();
         $managerroleid = $DB->get_field('role', 'id', ['shortname' => 'manager']);
         $this->getDataGenerator()->role_assign($managerroleid, $reader->id);
-        assign_capability('tool/mdocs:managepages', CAP_PROHIBIT, $managerroleid, \context_system::instance()->id);
+        assign_capability('tool/mdocs:managepages', CAP_PROHIBIT, $managerroleid, \context_system::instance()->id, true);
 
         $this->setUser($reader);
         $this->assertCount(0, $this->rows_from($this->search('secretword'), 'page'));

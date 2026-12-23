@@ -16,8 +16,14 @@ Feature: Browse plugin documentation in the Documentation Center
     And I should see "Documentation Center"
     When I follow "Documentation Center (tool_mdocs)"
     Then I should see "Markdown documentation shipped"
-    # The table of contents is published as a fake block in the block drawer.
-    And I should see "On this page"
+
+  Scenario: A long article lists its sections
+    Given the following config values are set as admin:
+      | includefilenames | admin-guide.md | tool_mdocs |
+    When I navigate to "Documentation Center > Browse documentation" in site administration
+    And I follow "Administrator guide"
+    Then I should see "On this page"
+    And I should see "Keeping the index fresh"
 
   Scenario: The Documentation Center reports when nothing matches the rules
     Given the following config values are set as admin:
