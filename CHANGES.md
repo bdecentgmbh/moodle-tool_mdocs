@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.0 (2026120200)
+## 0.1.0 (2026120200)
 
 First version. Requires Moodle 4.5.
 
