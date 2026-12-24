@@ -135,11 +135,75 @@ class viewer_page implements \renderable, \templatable {
             $this->canmanagepages
         );
 
+        // The sidebar shows the documentation of the current product only; the
+        // other products are one step away on the Documentation Center page.
+        $current = nav_tree::top_component((string) ($this->filedoc->component ?? $this->userpage->component ?? ''));
+        $own = array_values(array_filter($tree, fn($group) => $group['component'] === $current));
+        if ($own) {
+            $tree = $own;
+        }
+
         return $data + [
-            'contenthtml' => $this->rendered['html'],
+            'contenthtml' => self::add_page_contents($this->rendered['html'], $this->rendered['toc'] ?? []),
             'tree'        => $tree,
+            'singletree'  => count($tree) === 1,
             'indexurl'    => (new \moodle_url('/admin/tool/mdocs/index.php'))->out(false),
         ];
+    }
+
+    /** @var int Articles with at least this many level-two headings get an "On this page" list. */
+    const PAGE_CONTENTS_MIN = 3;
+
+    /** @var int ...and at least this many words of text. */
+    const PAGE_CONTENTS_MIN_WORDS = 500;
+
+    /**
+     * Put a list of the article's level-two headings before the first of them.
+     *
+     * On a long article the sections should be visible where reading starts. Short
+     * articles do not get the list: it would be longer than they are, so it needs
+     * three sections and about 500 words. The list names the sections only; an
+     * edition after a heading is left out.
+     *
+     * @param string $html the rendered document, without its front matter
+     * @param array $toc table-of-contents entries (each with level, text and id)
+     * @return string the document with the list
+     */
+    public static function add_page_contents(string $html, array $toc): string {
+        $sections = array_values(array_filter($toc, fn($item) => (int) $item['level'] === 2));
+        if (count($sections) < self::PAGE_CONTENTS_MIN || self::count_words($html) < self::PAGE_CONTENTS_MIN_WORDS) {
+            return $html;
+        }
+
+        $items = '';
+        foreach ($sections as $item) {
+            $text = \tool_mdocs\markdown::strip_edition((string) $item['text']);
+            $items .= \html_writer::tag('li', \html_writer::link('#' . rawurlencode($item['id']), s($text)));
+        }
+        $title = get_string('tableofcontents', 'tool_mdocs');
+        $nav = \html_writer::tag(
+            'nav',
+            \html_writer::tag('p', s($title), ['class' => 'tool-mdocs-pagecontents-title', 'id' => 'tool-mdocs-pagecontents-title'])
+                . \html_writer::tag('ul', $items),
+            // Named by its visible title, so the name is not read twice.
+            ['class' => 'tool-mdocs-pagecontents', 'aria-labelledby' => 'tool-mdocs-pagecontents-title']
+        );
+
+        $count = 0;
+        $result = preg_replace('~<h2[\s>]~', $nav . '$0', $html, 1, $count);
+        return $count ? $result : $html;
+    }
+
+    /**
+     * The number of words in a rendered document.
+     *
+     * @param string $html
+     * @return int
+     */
+    public static function count_words(string $html): int {
+        // Tags separate words: "<li>One</li><li>Two</li>" is two of them.
+        $text = html_entity_decode(strip_tags(str_replace('<', ' <', $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return (int) preg_match_all('/[\p{L}\p{N}][\p{L}\p{N}\'\x{2019}._-]*/u', $text);
     }
 
     /**
@@ -152,10 +216,30 @@ class viewer_page implements \renderable, \templatable {
         return [
             'title'         => $doc->title,
             'componentname' => nav_tree::component_name($doc->component),
+            'docslabel'     => self::docs_label($doc->component),
             'component'     => $doc->component,
             'ispage'        => false,
-            'sourcelabel'   => get_string('sourcepath', 'tool_mdocs', $doc->component . '/' . $doc->relpath),
+            // Where the file lives only helps the people who can open it on the server.
+            'sourcelabel'   => is_siteadmin()
+                ? get_string('sourcepath', 'tool_mdocs', $doc->component . '/' . $doc->relpath)
+                : '',
         ];
+    }
+
+    /**
+     * The line above the title that says whose documentation this is: "Skills documentation".
+     *
+     * It is plain text, not a heading: the document's own title is the page's only
+     * level-one heading.
+     *
+     * @param string $component frankenstyle component, '' for site documentation
+     * @return string
+     */
+    public static function docs_label(string $component): string {
+        if ($component === '') {
+            return get_string('sitedocumentation', 'tool_mdocs');
+        }
+        return get_string('componentdocumentation', 'tool_mdocs', nav_tree::component_name($component));
     }
 
     /**
@@ -178,6 +262,7 @@ class viewer_page implements \renderable, \templatable {
         $data = [
             'title'          => $page->title,
             'componentname'  => $componentname,
+            'docslabel'      => self::docs_label((string) ($page->component ?? '')),
             'ispage'         => true,
             'isdraft'        => empty($page->visible),
             'draftbadge'     => get_string('draftbadge', 'tool_mdocs'),

@@ -97,10 +97,13 @@ class contextual {
      *
      * @param string $source file for a document inside a plugin, page for an authored one
      * @param string $sourceid the document id, or the authored page's id
+     * @param int $contextid the context of the page the reader is on; when given, links to other
+     *     documents lead to the help window instead of the Documentation Center (see
+     *     markdown::retarget_links_for_help())
      * @return array{title: string, html: string}
      * @throws \moodle_exception when there is no such document
      */
-    public static function read(string $source, string $sourceid): array {
+    public static function read(string $source, string $sourceid, int $contextid = 0): array {
         $syscontext = \context_system::instance();
 
         if ($source === index_manager::SOURCE_PAGE) {
@@ -112,8 +115,9 @@ class contextual {
             }
 
             $rendered = markdown::render_page($page, $syscontext);
+            $html = $contextid ? markdown::retarget_links_for_help($rendered['html'], $contextid) : $rendered['html'];
 
-            return ['title' => $page->title, 'html' => $rendered['html']];
+            return ['title' => $page->title, 'html' => $html];
         }
 
         $doc = (new index_manager())->get_document($sourceid);
@@ -122,8 +126,9 @@ class contextual {
         }
 
         $rendered = markdown::render($doc, $syscontext);
+        $html = $contextid ? markdown::retarget_links_for_help($rendered['html'], $contextid) : $rendered['html'];
 
-        return ['title' => $doc->title, 'html' => $rendered['html']];
+        return ['title' => $doc->title, 'html' => $html];
     }
 
     /**
@@ -171,7 +176,7 @@ class contextual {
         [$insql, $params] = $DB->get_in_or_equal($patterns, SQL_PARAMS_NAMED, 'pt');
 
         // Documents inside plugins.
-        $sql = "SELECT t.pagetype, i.docid, i.title, i.component, i.audience
+        $sql = "SELECT t.pagetype, i.docid, i.title, i.component, i.audience, i.sortorder
                   FROM {" . index_manager::TARGET_TABLE . "} t
                   JOIN {" . index_manager::TABLE . "} i ON i.docid = t.sourceid
                  WHERE t.source = :source AND t.pagetype $insql";
@@ -186,12 +191,13 @@ class contextual {
                 'component' => $row->component,
                 'audiences' => self::split($row->audience),
                 'rank'      => $order[$row->pagetype] ?? PHP_INT_MAX,
+                'sortorder' => (int) $row->sortorder,
             ];
         }
 
         // Pages authored on this site. Drafts stay out of contextual help: an
         // unfinished page should not be offered as the answer to anything.
-        $sql = "SELECT t.pagetype, p.id, p.title, p.component, p.audience
+        $sql = "SELECT t.pagetype, p.id, p.title, p.component, p.audience, p.sortorder
                   FROM {" . index_manager::TARGET_TABLE . "} t
                   JOIN {" . page_manager::TABLE . "} p ON " . $DB->sql_cast_to_char('p.id') . " = t.sourceid
                  WHERE t.source = :source AND p.visible = 1 AND t.pagetype $insql";
@@ -205,16 +211,18 @@ class contextual {
                 'component' => (string) ($row->component ?? ''),
                 'audiences' => self::split($row->audience),
                 'rank'      => $order[$row->pagetype] ?? PHP_INT_MAX,
+                'sortorder' => (int) $row->sortorder,
             ];
         }
 
-        // Most specific pattern first; a stable title order within a tie.
+        // Most specific pattern first; within a tie, the order the documents
+        // declare, then their titles.
         usort($candidates, function ($a, $b) {
-            return [$a['rank'], $a['title']] <=> [$b['rank'], $b['title']];
+            return [$a['rank'], $a['sortorder'], $a['title']] <=> [$b['rank'], $b['sortorder'], $b['title']];
         });
 
         foreach ($candidates as &$candidate) {
-            unset($candidate['rank']);
+            unset($candidate['rank'], $candidate['sortorder']);
         }
         unset($candidate);
 

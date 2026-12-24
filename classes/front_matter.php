@@ -36,6 +36,10 @@ namespace tool_mdocs;
  *       - mod-videotime-view
  *       - mod-videotime-*
  *     exclude: false
+ *     order: 30
+ *     edition: Pro
+ *     requires: skilladdon_decay
+ *     product: Video Time
  *     ---
  *
  *     # Watching a video
@@ -179,6 +183,78 @@ class front_matter {
         }
 
         return array_keys($values);
+    }
+
+    /**
+     * Where the document sits among its siblings, lowest first.
+     *
+     * Without it, documents are listed by title, which puts "Capabilities" above
+     * "Getting started". Anything that is not a whole number counts as absent.
+     *
+     * @param array $meta the parsed metadata
+     * @return int the declared position, 0 when absent or not a number
+     */
+    public static function order(array $meta): int {
+        $value = $meta['order'] ?? '';
+        if (is_array($value) || !preg_match('/^-?\d{1,6}$/', trim($value))) {
+            return 0;
+        }
+        return (int) trim($value);
+    }
+
+    /**
+     * The edition the whole document needs, shown as a pill above its title.
+     *
+     * Written as sold ("Pro"), so the case is kept. Only a short single value
+     * counts; anything else is ignored rather than shown.
+     *
+     * @param array $meta the parsed metadata
+     * @return string the edition, '' when absent
+     */
+    public static function edition(array $meta): string {
+        $value = $meta['edition'] ?? '';
+        if (is_array($value)) {
+            return '';
+        }
+        $value = trim($value);
+        return \core_text::strlen($value) <= 30 ? $value : '';
+    }
+
+    /**
+     * The name of the product the document belongs to, as it is sold.
+     *
+     * A plugin's Moodle name is not always the product's: the course format of
+     * Kickstart is called "Kickstart format". Written once, usually in the About
+     * article, it names the whole component wherever the documentation is listed.
+     *
+     * @param array $meta the parsed metadata
+     * @return string the product name, '' when absent or too long
+     */
+    public static function product(array $meta): string {
+        $value = $meta['product'] ?? '';
+        if (is_array($value)) {
+            return '';
+        }
+        $value = clean_param(trim($value), PARAM_TEXT);
+        return \core_text::strlen($value) <= 60 ? $value : '';
+    }
+
+    /**
+     * The components a document needs, so it is only listed where they are installed.
+     *
+     * "edition: Pro" is a label for readers and says nothing a site can check: what
+     * Pro contains differs from product to product. This key names the components
+     * instead, so a guide to a Pro add-on stays out of a site that only has the
+     * free plugin. Written like audience: a list or a comma-separated line.
+     *
+     * @param array $meta the parsed metadata
+     * @return string[] frankenstyle component names, lower-cased, or [] when absent
+     */
+    public static function requires(array $meta): array {
+        return array_values(array_filter(
+            self::values($meta, 'requires'),
+            static fn(string $component) => (bool) preg_match('/^[a-z][a-z0-9]*(_[a-z0-9_]+)?$/', $component)
+        ));
     }
 
     /**

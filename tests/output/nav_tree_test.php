@@ -141,4 +141,97 @@ final class nav_tree_test extends \advanced_testcase {
         $this->assertTrue($tree[0]['hassubgroups']);
         $this->assertSame(1, $tree[0]['doccount']);
     }
+
+    /**
+     * Documents in a folder below docs/ are listed under that folder as a section,
+     * in the order their documents come in; documents directly in docs/ come first.
+     *
+     * @return void
+     */
+    public function test_documents_are_grouped_by_their_folder(): void {
+        $this->resetAfterTest();
+
+        $files = [
+            ['About', 'docs/README.md'],
+            ['Getting started', 'docs/introduction/getting-started.md'],
+            ['Installation', 'docs/installation-and-setup/installation.md'],
+            ['Settings', 'docs/installation-and-setup/settings.md'],
+            ['Capabilities', 'docs/reference_pages/capabilities.md'],
+        ];
+        $records = [];
+        foreach ($files as $i => [$title, $relpath]) {
+            $record = $this->record('mod_forum', $title, 'f' . $i);
+            $record->relpath = $relpath;
+            $records[] = $record;
+        }
+
+        $group = $this->by_component(nav_tree::build($records, 'f3'))['mod_forum'];
+
+        $this->assertSame(['About'], array_column($group['docs'], 'title'));
+        $this->assertTrue($group['hassections']);
+        $this->assertSame(
+            ['Introduction', 'Installation and setup', 'Reference pages'],
+            array_column($group['sections'], 'displayname')
+        );
+        $this->assertSame(['Installation', 'Settings'], array_column($group['sections'][1]['docs'], 'title'));
+        $this->assertTrue($group['sections'][1]['hasactive']);
+        $this->assertFalse($group['sections'][0]['hasactive']);
+        $this->assertTrue($group['hasactive']);
+        $this->assertSame(5, $group['doccount']);
+    }
+
+    /**
+     * The section is the folder the file sits in; files in the top folder have none.
+     *
+     * @return void
+     */
+    public function test_section_of(): void {
+        $this->assertNull(nav_tree::section_of('README.md'));
+        $this->assertNull(nav_tree::section_of('docs/README.md'));
+        $this->assertSame('reports', nav_tree::section_of('docs/reports/overview.md'));
+        $this->assertSame('deep', nav_tree::section_of('docs/reports/deep/a.md'));
+        $this->assertSame('Skill decay', nav_tree::section_name('skill-decay'));
+    }
+
+    /**
+     * A product name from the index replaces the plugin's Moodle name.
+     *
+     * @return void
+     */
+    public function test_product_name_replaces_the_plugin_name(): void {
+        $this->resetAfterTest();
+
+        $moodlename = nav_tree::component_name('mod_forum');
+        set_config('productnames', json_encode(['mod_forum' => 'Discussions']), 'tool_mdocs');
+
+        $this->assertSame('Discussions', nav_tree::component_name('mod_forum'));
+        $tree = nav_tree::build([$this->record('mod_forum', 'Overview', 'p1')]);
+        $this->assertSame('Discussions', $tree[0]['displayname']);
+        $this->assertNotSame('Discussions', $moodlename);
+        $this->assertSame(nav_tree::component_name('mod_assign'), nav_tree::component_name('mod_assign'));
+    }
+
+    /**
+     * Subplugins belong to their parent's group; each group and section knows its first document.
+     *
+     * @return void
+     */
+    public function test_top_component_and_first_documents(): void {
+        $this->resetAfterTest();
+
+        $this->assertSame('mod_assign', nav_tree::top_component('assignsubmission_file'));
+        $this->assertSame('mod_forum', nav_tree::top_component('mod_forum'));
+        $this->assertSame('', nav_tree::top_component(''));
+
+        $records = [];
+        foreach ([['About', 'docs/introduction/README.md'], ['Installation', 'docs/setup/installation.md']] as $i => [$t, $p]) {
+            $record = $this->record('mod_forum', $t, 'g' . $i);
+            $record->relpath = $p;
+            $records[] = $record;
+        }
+        $group = $this->by_component(nav_tree::build($records))['mod_forum'];
+
+        $this->assertStringContainsString('doc=g0', $group['firsturl']);
+        $this->assertStringContainsString('doc=g1', $group['sections'][1]['firsturl']);
+    }
 }

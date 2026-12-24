@@ -21,6 +21,11 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {getString} from 'core/str';
+
+/** How long typing has to pause before the count is read out, in milliseconds. */
+const ANNOUNCE_DELAY = 400;
+
 /**
  * Initialise the sidebar behaviour.
  */
@@ -29,7 +34,8 @@ export const init = () => {
         button.addEventListener('click', () => {
             const group = button.closest('[data-region="mdocs-group"]');
             if (group) {
-                group.classList.toggle('tool-mdocs-open');
+                const open = group.classList.toggle('tool-mdocs-open');
+                button.setAttribute('aria-expanded', open ? 'true' : 'false');
             }
         });
     });
@@ -38,8 +44,12 @@ export const init = () => {
     if (!filter) {
         return;
     }
+    const count = document.querySelector('[data-region="mdocs-filter-count"]');
+    let pending = null;
+
     filter.addEventListener('input', () => {
         const term = filter.value.trim().toLowerCase();
+        let matches = 0;
         document.querySelectorAll('[data-region="mdocs-group"]').forEach((group) => {
             let visible = false;
             group.querySelectorAll('[data-region="mdocs-doc"]').forEach((doc) => {
@@ -47,12 +57,38 @@ export const init = () => {
                 doc.hidden = !match;
                 if (match) {
                     visible = true;
+                    matches++;
                 }
+            });
+            // A section heading without a matching document would be left standing alone.
+            group.querySelectorAll('[data-region="mdocs-section"]').forEach((section) => {
+                section.hidden = section.querySelector('[data-region="mdocs-doc"]:not([hidden])') === null;
             });
             group.hidden = !visible;
             if (term !== '' && visible) {
                 group.classList.add('tool-mdocs-open');
+                const toggle = group.querySelector('[data-action="toggle"]');
+                if (toggle) {
+                    toggle.setAttribute('aria-expanded', 'true');
+                }
             }
         });
+
+        // Wait for typing to pause, so a screen reader does not read out a count per key.
+        if (count) {
+            clearTimeout(pending);
+            if (term === '') {
+                count.textContent = '';
+                return;
+            }
+            pending = setTimeout(() => {
+                getString('filtermatches', 'tool_mdocs', matches)
+                    .then((text) => {
+                        count.textContent = text;
+                        return text;
+                    })
+                    .catch(() => null);
+            }, ANNOUNCE_DELAY);
+        }
     });
 };

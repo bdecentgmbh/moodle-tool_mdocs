@@ -70,6 +70,9 @@ audience: teacher, manager
 pagetypes:
   - mod-videotime-view
 exclude: false
+order: 20
+edition: Pro
+requires: videotimeplugin_repository
 ---
 
 # Watching a video
@@ -80,12 +83,77 @@ exclude: false
 | `audience` | Who it is for: `admin`, `manager`, `teacher`, `student`, `developer`, `any`. Several are allowed. Overrides the file name. |
 | `pagetypes` | Which pages it belongs to. `*` matches anything, so `mod-videotime-*` is every Video Time page and `mod-videotime-view` is only the one. Overrides the directory. |
 | `exclude` | `true` keeps the document out of contextual help entirely. It is still in the Documentation Center. |
+| `order` | A whole number that sets the document's place among the documents of its plugin, lowest first, in the sidebar and in contextual help. Without it, documents are listed by title. |
+| `edition` | The edition the whole document needs, such as `Pro`. Shown as a pill next to the title, and announced with the title by screen readers. Write it as it is sold. |
+| `product` | The name of the product as it is sold, such as `Kickstart`. Write it once, in the product's About article. The sidebar, the line above each title and the help window then use it instead of the plugin's Moodle name ("Kickstart format"). |
+| `requires` | The components the document is about, such as `skilladdon_decay`. Several are allowed. If one of them is not installed, the document is left out: it is not listed, not found by search, not offered as contextual help, and `mdocs:` links to it become plain text. It appears as soon as the component is installed. Use it for documents about a part of a higher edition, together with `edition`; leave it out of documents that only mention such a part. |
 
 Anything else in the block is ignored, and a mistake in it costs you the hint, not
 the document.
 
 The block never reaches the reader: it is taken off before the document is
 indexed, searched or rendered.
+
+## Linking to another plugin's documentation
+
+A relative link such as `[Capabilities](capabilities.md)` stays inside its own plugin. A link to
+another product's documentation is written as in the product folders, where every product's folder
+sits next to the others: it goes up out of `docs/` and into the other product's folder.
+
+```markdown
+[Course sections widget](../../dash/widgets/course-sections.md#layout)
+```
+
+The first folder after leaving `docs/` is the other product's folder name: its product name (the
+`product:` of its About article, `docs/introduction/README.md`) in lower case, with hyphens for
+spaces: "Video Time" is `video-time`, "Star Rating" is `star-rating`. The rest is the path inside
+that product's `docs/` folder.
+
+A link can also name the other plugin's component and the path inside it:
+
+```markdown
+[Decay rules](mdocs:skilladdon_decay/docs/decay-rules.md#rule-types)
+```
+
+When that document is on the site, the link opens it. When it is not, because the product is not
+installed or the article is not there, only the link text is shown, so readers never meet a dead
+link. Write the text so it still makes sense without the link.
+
+## Sections: folders inside docs/
+
+Put documents into folders below `docs/` to give them sections. The sidebar and the Documentation
+Center list the documents of a folder under a heading made from the folder name:
+`docs/installation-and-setup/` is shown as "Installation and setup". Documents directly in `docs/`
+are listed above all sections.
+
+```
+docs/README.md
+docs/introduction/getting-started.md
+docs/installation-and-setup/installation.md
+docs/installation-and-setup/general-settings.md
+docs/reports/users-points-report.md
+```
+
+Sections appear in the order of their first document, so `order` in the front matter orders both the
+documents and the sections. Only the folder a file is in counts; deeper folders do not add levels.
+Do not name a section folder after an audience (`admin`, `teacher`, `manager`, `student`,
+`developer`): such a folder sets the audience instead.
+
+## Links to other sites
+
+Every link opens in the same tab. A link to another site is marked with an arrow after its text, and
+screen readers hear "(external site)". Nothing has to be written for this.
+
+## Editions, callouts and tables
+
+- **A single setting that needs a higher edition:** write the edition in parentheses right after
+  the bold label, `**Mode** (Pro)`. It is shown as a small pill. This works for `Plus`, `Pro` and
+  `Premium`, and only directly after bold text.
+- **Callouts:** a quote that starts with a bold `Note:`, `Important:` or `Tip:` is shown as a
+  coloured box, for example `> **Note:** Changes apply to new attempts only.` The label stays in the
+  text, so the meaning does not depend on the colour.
+- **Tables:** put a heading above each table. A wide table scrolls in a box that is named after that
+  heading and can be scrolled with the keyboard.
 
 ## Two things worth knowing when you write the body
 
@@ -126,7 +194,11 @@ mod/videotime/plugin/analysis/docs/teacher-guide.md
 No front matter, no configuration. A teacher opening a Video Time activity gets
 the book icon, and behind it the **Analysis — Teacher guide**, with the
 administrator's guide underneath in *Written for other people*. An administrator
-on the same page gets them the other way round.
+on the same page gets both: staff guides add up downwards, so an administrator also
+gets the manager and teacher guides, and a manager the teacher guides. Only the
+student guide stays under *Written for other people* for staff. Course creators
+count as teachers wherever they can create courses, because setting up a course is
+what the teacher guides are about.
 
 That is the whole convention: put the documents in `docs/`, name them after the
 person who needs them, and they turn up where that person is.

@@ -170,7 +170,7 @@ const drag = (win, e) => {
  * way to get it out from in front of what it is explaining.
  *
  * @param {HTMLElement} win the window
- * @param {KeyboardEvent} e a key pressed while the header had focus
+ * @param {KeyboardEvent} e a key pressed while the move button had focus
  * @return {Boolean} whether the key was one of ours
  */
 const nudge = (win, e) => {
@@ -247,14 +247,14 @@ const openDoc = (win, root, source, sourceid) => {
         // Sanitised server-side by Moodle's output cleaner, as everywhere else.
         body.innerHTML = data.html;
         return data;
-    }).catch(() => {
-        return getString('helpdocfailed', 'tool_mdocs').then((message) => {
-            body.textContent = message;
-            return message;
-        }).catch(() => {
-            return null;
-        });
-    });
+    }).catch(() => getString('helpdocfailed', 'tool_mdocs'))
+    // A string is the error message, a document is an object.
+    .then((result) => {
+        if (typeof result === 'string') {
+            body.textContent = result;
+        }
+        return result;
+    }).catch(() => null);
 };
 
 /**
@@ -270,14 +270,17 @@ const initWindow = (win, root) => {
 
     const header = win.querySelector('[data-region="mdocs-window-drag"]');
 
+    const mover = win.querySelector('[data-action="move-window"]');
+
     header.addEventListener('pointerdown', (e) => {
-        // Not when the press was meant for the buttons sitting in the header.
-        if (!e.target.closest('button, a')) {
+        // Not when the press was meant for the other buttons sitting in the header.
+        const control = e.target.closest('button, a');
+        if (!control || control === mover) {
             drag(win, e);
         }
     });
 
-    header.addEventListener('keydown', (e) => {
+    mover.addEventListener('keydown', (e) => {
         if (nudge(win, e)) {
             e.preventDefault();
         }
@@ -310,6 +313,23 @@ const initWindow = (win, root) => {
     win.addEventListener('click', (e) => {
         if (e.target.closest('[data-action="close-window"]')) {
             close(win, root);
+            return;
+        }
+
+        // A link to another document stays in the window. Leaving for the
+        // Documentation Center would fail for a teacher, and the page they are
+        // working on is the reason the window exists.
+        const doclink = e.target.closest('[data-mdocs-sourceid]');
+        if (doclink && win.contains(doclink)) {
+            e.preventDefault();
+            const hash = doclink.hash ? doclink.hash.slice(1) : '';
+            openDoc(win, root, doclink.dataset.mdocsSource, doclink.dataset.mdocsSourceid).then(() => {
+                const target = hash ? win.querySelector('[id="' + CSS.escape(decodeURIComponent(hash)) + '"]') : null;
+                if (target) {
+                    target.scrollIntoView();
+                }
+                return null;
+            }).catch(() => null);
             return;
         }
 
